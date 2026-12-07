@@ -1,0 +1,622 @@
+# Rosetta Precompiler
+
+**By RSP Quantum**
+
+A formally verified, hardware-aware quantum precompiler deployed privately inside your AWS account via **Amazon SageMaker AI (AWS Marketplace)**. Engineered for utility-scale physical circuit compilation across planar superconducting (**IBM Heavy-Hex**), 4-connected square-lattice (**IBM Nighthawk r2 / r3**), and all-to-all trapped-ion (**Quantinuum H1, H2, and Helios**) architectures.
+
+Operating strictly at the **precompilation and circuit-preparation layer**, Rosetta Precompiler combines proprietary structure-aware algebraic optimization, fidelity-budgeted **Rosetta Core Compression**, and hardware-native gate-set compilation (`{ecr, cz, rz, sx, x}` on IBM Heavy-Hex; `{cz, rzz, rx, rz, sx, x}` on IBM Nighthawk; `{ZZPhase, PhasedX, Rz}` on Quantinuum), with server-side verification, mitigation, and QEC modules licensed by tier:
+* **Core Precompiler (All Tiers):** Lossless & $\Delta_{\text{op}}$-budgeted compilation across IBM Heavy-Hex, IBM Nighthawk r2/r3, and Quantinuum H1/H2/Helios, plus Q-CTRL Fire Opal and Amazon Braket handoff.
+* **IBM Verification & Mitigation *(Annual & Enterprise Licenses)*:** Server-side **Spacetime Verification & Spectator Telemetry** and **Clifford Doping** inside your private SageMaker container.
+* **Quantinuum QED & Distance-3 Fault-Tolerant QEC *(Enterprise License)*:** Server-side **QCCD Leakage Detection/Heralding, All-to-All Stabilizer Checks, `[[k+2, k, 2]]` Iceberg QED, Idle-Data Dynamical Decoupling (DD)**, and **`[[7, 1, 3]]` Steane Distance-3 Compiler, Offline Flag-Aware Decoder & Logical Clifford Doping Bridge**.
+
+Complements downstream runtime error suppression (such as **Q-CTRL Fire Opal**) and real-time hardware QEC decoders.
+
+> **Executive Benchmark Dossier:** Download the full technical evaluation summary (IBM Nighthawk r2/r3, IBM Heavy-Hex, Quantinuum H2, and Helios) at [https://rsp-quantum.com/benchmarks](https://rsp-quantum.com/benchmarks).
+
+---
+
+## Licensing Tiers & Feature Availability
+
+| Capability | Pay-As-You-Go | Annual License | Enterprise License |
+| :--- | :---: | :---: | :---: |
+| **Core Precompiler** (IBM Heavy-Hex, Nighthawk r2/r3, Quantinuum H1/H2/Helios) | Included | Included | Included |
+| **Rosetta Core Compression & Helios Angle-Floor Enforcement** | Included | Included | Included |
+| **Q-CTRL Fire Opal & Amazon Braket Handoff** | Included | Included | Included |
+| **Real-Time Endpoints** *(60 s standard / 8 min streaming, up to 25 MB)* | Included | Included | Included |
+| **Batch Transform** *(up to 60 min / 100 MB)* | Optional *(see AWS Marketplace pricing)* | Included | Included |
+| **IBM Spacetime Verification & Clifford Doping** | — | Included | Included |
+| **Quantinuum QCCD QED, Iceberg `[[k+2, k, 2]]` & Idle-Data DD** | — | — | Included |
+| **Quantinuum Distance-3 `[[7, 1, 3]]` Steane QEC & Offline Decoder** | — | — | Included |
+
+> **Full-Feature Private Evaluation Trials:** Public Pay-As-You-Go deployments include the Core Precompiler only. Organizations evaluating IBM Verification/Clifford Doping, Quantinuum QED/Iceberg, or Distance-3 Steane QEC can request a time-boxed **AWS Marketplace Private Evaluation Offer** to test the full Annual or Enterprise feature set privately inside their own AWS account. Contact `Jallen@rspquantum.com` with your AWS Account ID to enable an evaluation.
+
+---
+
+## Supported Hardware Profiles
+
+| Target Key | Architecture | Qubits / Topology | Native Gate Set | Capabilities |
+| :--- | :--- | :--- | :--- | :--- |
+| **`ibm_heavy_hex`** | IBM Heavy-Hex | Dynamic Heavy-Hex lattice | `ecr`, `cz`, `rz`, `sx`, `x` | SWAP-free GHZ synthesis, adaptive planar routing, $\Delta_{\text{op}}$-budgeted core compression; Spacetime Verification & Clifford Doping *(Annual/Enterprise)* |
+| **`ibm_nighthawk_r2`** | IBM Nighthawk r2 | 120Q (`10×12` 4-connected grid) | `cz`, `rzz`, `rx`, `rz`, `sx`, `x` | Native fractional `rzz`/`rx`, zero-SWAP grid embedding; Spacetime Verification & native Clifford Doping *(Annual/Enterprise)* |
+| **`ibm_nighthawk_r3`** | IBM Nighthawk r3 | 520Q (`20×26` 4-connected grid) | `cz`, `rzz`, `rx`, `rz`, `sx`, `x` | Utility-scale 4-connected square-lattice routing, dynamic QEC-circuit safety; Spacetime Verification & Clifford Doping *(Annual/Enterprise)* |
+| **`quantinuum_h1`** | Quantinuum H1 | 20Q all-to-all (5 gate zones) | `ZZPhase`, `PhasedX`, `Rz` | Noise-aware native 2Q synthesis, log-depth GHZ; QCCD QED/Iceberg/DD & `2L → 16P` Steane `[[7, 1, 3]]` QEC *(Enterprise)* |
+| **`quantinuum_h2`** | Quantinuum H2 | 56Q all-to-all (4 gate zones) | `ZZPhase`, `PhasedX`, `Rz` | Noise-aware native 2Q synthesis, log-depth GHZ, 56Q capacity warnings; `52L → 56P` Iceberg QED & `7L → 51P` Steane `[[7, 1, 3]]` QEC *(Enterprise)* |
+| **`quantinuum_helios`** | Quantinuum Helios | 98Q all-to-all (8 gate zones / 4 parallel 2Q) | `ZZPhase`, `PhasedX`, `Rz` | Calibrated default 2Q fidelity, strict lossless lock (`epsilon <= 0.0`), hardware angle-floor enforcement; native leakage heralding, `94L → 98P` Iceberg QED & `13L → 93P` Steane `[[7, 1, 3]]` QEC *(Enterprise)* |
+
+*(Target aliases `"h1"`, `"h2"`, `"helios"`, and `"helios-1"` are also accepted.)*
+
+---
+
+## Core Architecture & Capabilities
+
+### IBM Nighthawk Pipeline (`ibm_nighthawk_r2` & `ibm_nighthawk_r3`)
+* **Native 4-Connected Square-Lattice Topology:** Compiles directly onto exact `10×12` (120Q) and `20×26` (520Q) 2D square grids (or a live buyer-supplied coupling map), with automatic topology scaling for larger circuit widths.
+* **Native Fractional Gate Support (`cz`, `rzz`, `rx`):** Preserves hardware-native fractional `rzz` and `rx` rotations for lower 2Q gate counts and shallower circuit depth.
+* **Zero-SWAP Grid Optimization & Adaptive Planar Routing:** Preserves zero-SWAP embeddings on grid-native workloads (such as 2D Trotterized Ising, 1D TFIM, and planar syndrome circuits) while scaling cleanly to utility-scale non-planar workloads.
+* **Dynamic QEC-Circuit Safety:** Preserves mid-circuit measurements, active resets, and conditional feed-forward control flow across utility-scale widths (500Q+ on Nighthawk r3).
+
+### Quantinuum H-Series & Helios Pipeline (`quantinuum_h1`, `quantinuum_h2`, `quantinuum_helios`)
+* **Noise-Aware Native `{ZZPhase, PhasedX, Rz}` Synthesis:** Eliminates the 2× entangling-gate inflation of standard CX-based compilation using calibration-aware native two-qubit optimization.
+* **Helios 98Q Profile & Lossless Fidelity Safeguards:** Supports Quantinuum Helios (98 qubits, 8 gate zones / 4 parallel 2Q zones). On strictly lossless compilations (`epsilon <= 0.0`), Rosetta enforces end-to-end IEEE-754 rotation precision so small rotations are never silently truncated.
+* **Deterministic Hardware Angle-Floor Enforcement:** Set `enforce_hw_angle_floor=True` to deterministically prune rotations below Helios control-system minimums while folding their exact analytical error bound directly into the reported `operator_error_bound` metric.
+* **Verified Logarithmic-Depth GHZ Synthesis:** Compiles $N$-qubit GHZ circuits to exact logarithmic logical two-qubit depth (`56Q H2 GHZ` in **2Q depth 6**; `98Q Helios GHZ` in **2Q depth 7**; `1,000Q GHZ` in **2Q depth 10**), saturating Helios's parallel 2Q gate zones and backed by formal equivalence verification.
+* **Fidelity-Budgeted Rosetta Core Compression:** Controlled via `epsilon` (strictly lossless at `epsilon=0.0`) with deterministic analytical operator-norm error budgeting (`max_operator_error`).
+* **Utility-Scale Scalability & Dynamic Circuit Safety:** Automatically scales compilation to full chip width while preserving mid-circuit measurements, active resets, and classical conditionals.
+
+### IBM Heavy-Hex Pipeline (`ibm_heavy_hex`) & Planar Routing Modes
+* **Topology-Aware GHZ Synthesis:** Compiles GHZ circuits onto SWAP-free layouts tailored to the Heavy-Hex lattice (`1,000Q GHZ` in **402 ms server time / 0.67 s E2E** at 2Q depth 57).
+* **Two Production Planar Routing Modes:**
+
+| `routing_pass` | Scope | Profile | Best For |
+| :---: | :---: | :--- | :--- |
+| **`"single"`** | Any width (up to 520Q+) | High-throughput planar routing | Maximum speed, utility-scale circuits, Nighthawk Clifford Doping, and Q-CTRL Fire Opal handoff |
+| **`"double"`** | Mid-scale dense circuits | High-effort adaptive planar routing | Lowest 2Q gate count and 2Q depth on dense mid-scale circuits |
+
+### Server-Side IBM Verification & Clifford Doping *(Annual & Enterprise Licenses)*
+Executed privately inside your Amazon SageMaker AI container via `client.compile_with_verification(...)`, paired with lightweight shot post-selection and expectation recombination helpers in `RSPClient`:
+
+* **Spacetime Verification:**
+  * **Zero-Collision Qubit Allocation:** Guarantees zero qubit conflicts and `1.000000` ideal reduced-state fidelity across routed circuits.
+  * **Verified Commuting Parity Checks (`mode="symmetry"` / `"hybrid"`):** Inserts hardware-native commuting parity checks (automatically adapted to CZ or ECR backends) whenever circuit symmetries are formally verified or explicitly declared via `explicit_zz_symmetries`.
+  * **In-Flight & Terminal Boundary Spectators (`mode="spectator"` / `"hybrid"`):** Schedules decoupled boundary spectator probes (`spectator_placement="inflight"` default, or `"terminal"`) for shot-level post-selection via `client.post_select_spacetime_counts()`.
+  * **Optional Per-Compilation Calibration Scoring:** When a live `backend` or per-call `calibration` dictionary is supplied, Rosetta scores candidate ancillas and spectators using live noise metrics—avoiding degraded couplers and noisy readout qubits—with optional `max_ancilla_edge_error` and `max_readout_error` guardrails. When omitted, selection remains strictly deterministic for bit-for-bit reproducible SHA-256 receipts.
+* **Clifford Doping:**
+  * **Minimum-Overhead Quasi-Probability Decomposition (QPD):** Decomposes supported 1Q and Nighthawk native 2Q non-Clifford rotations under optional `max_doped_gates` and `max_gamma` ceilings.
+  * **Exact & Deduplicated Sampling Modes:** Uses exact enumeration for shallow non-Clifford counts (`< 1.89e-15` recombination error) and deduplicated sampling at larger scale, with zero overhead on pure-Clifford inputs.
+  * **Unified Composition:** Composing Clifford Doping ahead of Spacetime Verification unlocks verified parity checks across non-Clifford workloads, with unbiased expectation recombination via `client.recombine_qpd_expectation()`.
+
+### Server-Side Quantinuum QCCD QED, Iceberg & Idle-Data DD *(Enterprise License)*
+Trapped-ion-native post-compilation error-detection and suppression pass executed inside your private SageMaker container via `client.compile_with_verification(..., enable_quantinuum_qec=True)` with shot post-selection and logical decoding via `client.post_select_quantinuum_counts()`:
+
+* **Leakage Detection & Helios Heralding (`mode="leakage"` / `"hybrid"`):** Supports native leakage-detection gadgets on H1/H2 and zero-ancilla native leakage heralding on Helios to filter leaked shots prior to readout.
+* **All-to-All Disjoint Stabilizer Verification (`mode="symmetry"` / `"hybrid"`):** Schedules verified commuting Pauli stabilizer checks (or user-declared `explicit_symmetries`) exploiting all-to-all connectivity with zero planar SWAP overhead.
+* **High-Rate `[[k+2, k, 2]]` Iceberg QED Encoding (`mode="iceberg"`):** Compiles native `{ZZPhase, PhasedX, Rz}` circuits into the distance-2 Iceberg error-detection code with automated syndrome verification and classical logical bitstring decoding—scaling to full chip capacity (`52L → 56P` on H2, `94L → 98P` on Helios).
+* **Zero-Ancilla Idle-Data Dynamical Decoupling (`mode="dd"` / `"hybrid"`):** Inserts balanced native refocusing sequences (`"cpmg"` or `"xy4"`) onto idle data ions at 100% shot retention and zero extra qubit cost.
+
+### Server-Side Quantinuum Distance-3 Steane QEC *(Enterprise License)*
+True distance-3 ($d_{\text{eff}} = 3$) fault-tolerant compilation and server-side offline error correction for Quantinuum H1 (`2L → 16P`), H2 (`7L → 51P`), and Helios (`13L → 93P`), invoked via `client.compile_with_verification(..., enable_quantinuum_steane=True)`, `client.decode_steane_counts()`, and `client.allocate_steane_shots()`:
+
+* **Fault-Tolerant Encoding & Transversal Cliffords:** Compiles logical Clifford circuits into native `{ZZPhase, PhasedX, Rz}` with verified fault-tolerant state preparation and transversal logical Clifford gates requiring zero lattice surgery.
+* **Flagged Syndrome Extraction:** Schedules fault-tolerant stabilizer verification formally proven to preserve full distance $d_{\text{eff}} = 3$, with support for Helios native leakage heralding and optional idle-data DD (`"cpmg"` / `"xy4"`).
+* **Server-Side Offline Flag-Aware Decoder:** Actively corrects single-qubit and hook faults offline via `client.decode_steane_counts()` across PyTKET tuple counts, Qiskit/Aer bitstrings, or 2D Stim measurement arrays—achieving **100% single-fault correction** (0 logical errors across 16,595/16,595 exhaustive single-fault injections) and flat **~99.1% post-prep shot retention** across repeated memory rounds.
+* **Logical Clifford Doping Bridge:** Extends distance-3 fault-tolerant execution to shallow non-Clifford logical circuits without magic-state factories or real-time feed-forward, paired with optimized shot allocation (`client.allocate_steane_shots()`) and unbiased recombination (`client.recombine_qpd_expectation()`).
+
+---
+
+## Installation & Cloud Notebook Setup
+
+### Python Client SDK Installation (Multi-Platform Lazy Imports)
+
+`rsp_client.py` uses lazy imports so you only install the quantum SDK for your target platform:
+
+```bash
+# Base SageMaker client only (boto3 + numpy; dict/sparse payloads)
+pip install rsp-quantum
+
+# IBM Heavy-Hex & IBM Nighthawk clients (Qiskit only — no PyTKET required)
+pip install "rsp-quantum[ibm]"
+
+# Quantinuum H1 / H2 / Helios clients (PyTKET only — no Qiskit required)
+pip install "rsp-quantum[quantinuum]"
+
+# Cross-platform clients (Qiskit + PyTKET + pytket-qiskit bridge + HTTP)
+pip install "rsp-quantum[all]"
+
+# Optional hardware & HTTP extras
+pip install "rsp-quantum[braket-ibm]"
+pip install "rsp-quantum[braket-quantinuum]"
+pip install "rsp-quantum[fireopal]"
+pip install "rsp-quantum[http]"
+```
+
+### Cloud Notebook Environments (Amazon SageMaker Studio / Amazon Braket / JupyterLab)
+
+Rosetta Precompiler runs 100% inside your AWS account with zero external network calls from the container.
+
+#### 1. Amazon SageMaker Studio (Recommended)
+1. Launch **JupyterLab** using the **Data Science 3.0** image (`Python 3 (ipykernel)`).
+2. Confirm the Studio Space execution IAM role includes:
+   * `sagemaker:InvokeEndpoint` (Real-Time endpoints, standard and streaming)
+   * `sagemaker:CreateTransformJob` & `sagemaker:DescribeTransformJob` (Batch Transform)
+   * `s3:PutObject` & `s3:GetObject` on your input/output bucket (Batch Transform)
+3. Install the client SDK extra matching your hardware inside a notebook cell:
+   ```python
+   %pip install -q "rsp-quantum[ibm]"        # or "rsp-quantum[quantinuum]" / "rsp-quantum[all]"
+   ```
+4. Set your endpoint environment variable once per session:
+   ```python
+   import os
+   os.environ["RSP_SAGEMAKER_ENDPOINT"] = "rosetta-precompiler-endpoint"
+   ```
+
+#### 2. Amazon Braket Managed Notebooks
+1. Select the `conda_braket` kernel.
+2. Attach `sagemaker:InvokeEndpoint` (and Batch Transform permissions if using `compile_batch()`) to your Braket notebook execution role.
+3. Install with the matching Braket extra (`%pip install -q "rsp-quantum[braket-ibm]"` or `"rsp-quantum[braket-quantinuum]"`) to compile on SageMaker and dispatch directly to Braket QPUs via `client.submit_to_hardware(..., braket_device_arn=...)`.
+
+#### 3. External Notebooks (Local Jupyter / Google Colab)
+Configure AWS credentials (`aws configure` or `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`) matching the region of your SageMaker endpoint (e.g., `us-west-1`), then pass `aws_profile="..."` or `region_name="us-west-1"` to `RSPClient(...)`.
+
+---
+
+## Quick Start (Amazon SageMaker AI)
+
+### 1. IBM Nighthawk r2 / r3 (`ibm_nighthawk_r2`, `ibm_nighthawk_r3`) & Heavy-Hex
+
+*Requires `pip install "rsp-quantum[ibm]"`.*
+
+```python
+from qiskit import QuantumCircuit
+from qiskit.circuit.library import QFTGate
+from rsp_client import RSPClient
+
+client = RSPClient(
+    endpoint_name="rosetta-precompiler-endpoint",
+    region_name="us-west-1",
+)
+
+qc = QuantumCircuit(100)
+qc.append(QFTGate(100), range(100))
+qc = qc.decompose()
+
+result = client.compile(
+    target=qc,
+    target_hardware="ibm_nighthawk_r2",  # or "ibm_nighthawk_r3" (520Q) / "ibm_heavy_hex"
+    routing_pass="single",
+    epsilon=0.01,                        # Set epsilon=0.0 for strictly lossless compilation
+    max_operator_error=0.01,             # Optional deterministic analytical error ceiling
+    verify_digest=True,
+)
+
+compiled_qc = client.deserialize_result(result)
+print(client.get_metrics(result))
+```
+
+### 2. Quantinuum H1 / H2 (`quantinuum_h2`) & Helios (`quantinuum_helios`)
+
+*Requires `pip install "rsp-quantum[quantinuum]"` (no Qiskit needed). To pass a Qiskit `QuantumCircuit` directly to a Quantinuum target, install `rsp-quantum[all]`.*
+
+```python
+from pytket.circuit import Circuit
+from rsp_client import RSPClient
+
+client = RSPClient(
+    endpoint_name="rosetta-precompiler-endpoint",
+    region_name="us-west-1",
+)
+
+tk_circ = Circuit(16)
+tk_circ.H(0)
+for i in range(15):
+    tk_circ.CX(i, i + 1)
+
+# Strictly lossless compilation
+lossless_res = client.compile(
+    target=tk_circ,
+    target_hardware="quantinuum_helios",  # Also supports "quantinuum_h1", "quantinuum_h2"
+    epsilon=0.0,
+    verify_digest=True,
+)
+
+# Error-budgeted approximate compilation with Helios angle-floor enforcement
+approx_res = client.compile(
+    target=tk_circ,
+    target_hardware="quantinuum_helios",
+    epsilon=0.01,
+    max_operator_error=0.01,
+    enforce_hw_angle_floor=True,
+    verify_digest=True,
+)
+
+compiled_tk = client.deserialize_result(approx_res)
+print(client.get_metrics(approx_res, target=tk_circ))
+```
+
+### 3. Server-Side Verification, Clifford Doping, Quantinuum QED & Distance-3 Steane QEC
+
+#### IBM: Spacetime Verification + Clifford Doping *(Annual & Enterprise Licenses)*
+```python
+# One-call server-side precompile + Clifford Doping + calibration-aware Spacetime Verification
+verified = client.compile_with_verification(
+    target=qc,
+    target_hardware="ibm_nighthawk_r2",
+    epsilon=0.0,
+    enable_clifford_doping=True,
+    enable_spacetime=True,
+    doping_kwargs={"max_doped_gates": 4},
+    spacetime_kwargs={
+        "mode": "hybrid",                    # "symmetry", "spectator", or "hybrid"
+        "spectator_placement": "inflight",   # "inflight" (default) or "terminal"
+        "max_ancilla_edge_error": 0.02,      # Optional guardrail when calibration is supplied
+        "max_readout_error": 0.05,
+    },
+    backend=backend,                         # Optional: live hardware calibration metrics
+    verify_digest=True,
+)
+
+print(client.get_metrics(verified))
+
+# Post-select hardware/Aer shots and recombine Clifford-doped expectation values:
+# kept_counts, retention = client.post_select_spacetime_counts(raw_counts, verified, kernel_index=0)
+# expval = client.recombine_qpd_expectation(kernel_expvals, verified)
+```
+
+#### Quantinuum: QCCD Error Detection, Iceberg QED & Idle-Data DD *(Enterprise License)*
+```python
+# Hybrid mode: Helios native leakage heralding (or H1/H2 LDGs) + disjoint stabilizers + CPMG DD
+qec_res = client.compile_with_verification(
+    target=tk_circ,
+    target_hardware="quantinuum_helios",
+    epsilon=0.0,
+    enable_quantinuum_qec=True,
+    quantinuum_qec_kwargs={
+        "mode": "hybrid",          # "hybrid", "leakage", "symmetry", "iceberg", or "dd"
+        "dd_sequence": "cpmg",     # "cpmg", "xy4", or "none"
+    },
+    verify_digest=True,
+)
+
+print(client.get_metrics(qec_res))
+
+# Post-select shots (and automatically decode logical bitstrings in Iceberg mode):
+# kept_counts, retention = client.post_select_quantinuum_counts(raw_counts, qec_res)
+```
+
+#### Quantinuum: Distance-3 `[[7, 1, 3]]` Steane QEC *(Enterprise License)*
+```python
+# Clifford circuit -> single d_eff=3 Steane circuit (e.g. 2L -> 16P, up to 13L -> 93P on Helios)
+steane_res = client.compile_with_verification(
+    target=clifford_tk_circ,
+    target_hardware="quantinuum_helios",
+    epsilon=0.0,
+    enable_quantinuum_steane=True,
+    quantinuum_steane_kwargs={
+        "syndrome_interval": 4,
+        "dd_sequence": "cpmg",
+    },
+    verify_digest=True,
+)
+
+# Server-side offline flag-aware decoding (PyTKET tuple counts, Qiskit strings, or 2D Stim arrays):
+# logical_counts, report = client.decode_steane_counts(raw_counts, steane_res)
+
+# Shallow non-Clifford circuit -> d_eff=3 Steane logical Clifford Doping ensemble
+steane_doped = client.compile_with_verification(
+    target=nonclifford_tk_circ,
+    target_hardware="quantinuum_helios",
+    epsilon=0.0,
+    enable_quantinuum_steane=True,
+    enable_clifford_doping=True,
+    quantinuum_steane_kwargs={
+        "measurement_basis": "XX",
+        "max_doped_gates": 6,
+    },
+    verify_digest=True,
+)
+
+# Optimized shot allocation, batch dispatch, per-kernel decode & unbiased recombination:
+# shots_per_kernel = client.allocate_steane_shots(30_000, steane_doped)
+# sub = client.submit_to_hardware(steane_doped, backend=q_backend, shots=shots_per_kernel)
+# expval = client.recombine_qpd_expectation(kernel_expvals, steane_doped)
+```
+
+### 4. Q-CTRL Fire Opal Integration
+
+*Requires `pip install "rsp-quantum[fireopal]"`.*
+
+When `fire_opal_mode` is set in `client.compile_and_run()`, `rsp_client` automatically prepares routing-ready, pre-optimized circuits and configures execution sizing for Q-CTRL Fire Opal:
+
+```python
+# Option A: IBM Quantum Functions (`q-ctrl/performance-management`) on Nighthawk
+out = client.compile_and_run(
+    target=qc,
+    target_hardware="ibm_nighthawk_r2",
+    epsilon=0.01,
+    max_operator_error=0.01,
+    fire_opal_mode="qiskit_function",
+    fire_opal_kwargs={
+        "backend_name": "ibm_phoenix",
+        "primitive": "sampler",      # or "estimator" with "observables": "Z" * n
+        "shots": 2048,
+    },
+)
+
+# Option B: Standalone `fire-opal` SDK (OpenQASM 2.0 + validate + execute)
+out = client.compile_and_run(
+    target=qc,
+    target_hardware="ibm_nighthawk_r2",
+    epsilon=0.01,
+    fire_opal_mode="fireopal_sdk",
+    fire_opal_kwargs={
+        "backend_name": "ibm_phoenix",
+        "credentials": fo_credentials,
+        "validate_circuits": True,
+        "shots": 2048,
+    },
+)
+```
+
+*(You can also export any compiled result directly to OpenQASM 2.0 via `client.to_qasm2(result)`.)*
+
+### 5. Long-Running Compiles (Streaming & Batch Transform)
+
+Most utility-scale workloads complete in under a few seconds on a standard Real-Time endpoint (e.g., 98Q Helios GHZ in ~272 ms; 520Q Nighthawk r3 GHZ in ~990 ms; 500Q 2D Trotter in ~2.04 s), with automatic gzip payload compression to stay well within SageMaker's 25 MB Real-Time limit.
+
+#### Real-Time Response Streaming (Up to 8 Minutes / 25 MB)
+For dense single-circuit compiles that exceed SageMaker's standard 60-second Real-Time timeout, pass `stream=True` to use SageMaker Real-Time response streaming (up to 8 minutes):
+
+```python
+result = client.compile(
+    target=dense_circuit,
+    target_hardware="ibm_nighthawk_r3",
+    routing_pass="single",
+    epsilon=0.0,
+    stream=True,
+    verify_digest=True,
+)
+```
+
+#### SageMaker Batch Transform (Up to 60 Minutes / 100 MB)
+For offline pipelines, payloads exceeding 25 MB, or compilations running up to 60 minutes without maintaining a persistent endpoint, use `compile_batch()`:
+
+```python
+from rsp_client import RSPClient
+
+client = RSPClient(region_name="us-west-1")  # No running endpoint required
+
+result = client.compile_batch(
+    target=large_circuit,
+    model_name="rosetta-precompiler-v1",
+    s3_input_uri="s3://my-quantum-bucket/in/",
+    s3_output_uri="s3://my-quantum-bucket/out/",
+    target_hardware="ibm_nighthawk_r3",
+    instance_type="ml.c5.2xlarge",
+    routing_pass="single",
+    epsilon=0.0,
+    verify_digest=True,
+)
+compiled_qc = client.deserialize_result(result)
+```
+
+---
+
+## Updating Hardware Calibration Data
+
+Because AWS Marketplace SageMaker containers run with strict network isolation, Rosetta Precompiler includes built-in hardware defaults and resolves **live hardware calibration client-side** inside the SDK—no container rebuild or redeployment required.
+
+Calibration snapshots are cached locally for **24 hours** (`calibration_ttl_seconds=86400`). On IBM targets, snapshots supply live device topology, native gate sets, and optional noise metrics (`edge_errors`, `readout_error`, `t1`, `t2`) for calibration-aware Spacetime Verification; on Quantinuum targets, snapshots supply two-qubit fidelity metrics for approximate synthesis (`epsilon > 0.0`).
+
+### Option 1: Automatic Live Extraction from Your Local Quantum Backend (Recommended)
+Pass your authenticated Qiskit backend (IBM Quantum) or PyTKET backend (Quantinuum QNexus) directly to `compile()`, `compile_with_verification()`, or `compile_and_run()`. Your hardware credentials stay strictly on the client; only non-sensitive calibration metadata is extracted:
+
+```python
+from qiskit_ibm_runtime import QiskitRuntimeService
+
+service = QiskitRuntimeService()
+backend = service.backend("ibm_nighthawk_r2")
+
+# Extracts and caches topology/calibration for 24 hours automatically
+result = client.compile(
+    target=qc,
+    target_hardware="ibm_nighthawk_r2",
+    backend=backend,
+)
+
+# Or compile + calibration-aware Spacetime Verification (Annual/Enterprise) + local submission
+run = client.compile_and_run(
+    target=qc,
+    target_hardware="ibm_nighthawk_r2",
+    backend=backend,
+    enable_spacetime=True,
+    shots=4096,
+)
+```
+
+### Option 2: Hosted Daily Calibration JSON Feed URL
+*Requires `pip install "rsp-quantum[http]"`.* Point `RSPClient` at an internal or S3-presigned JSON feed keyed by `target_hardware`. If the feed is temporarily unreachable, the SDK falls back gracefully to its local cache or built-in defaults:
+
+```python
+client = RSPClient(
+    endpoint_name="rosetta-precompiler-endpoint",
+    region_name="us-west-1",
+    calibration_url="[https://internal.example.com/quantum/daily_calibration.json](https://internal.example.com/quantum/daily_calibration.json)",
+    calibration_ttl_seconds=86400,
+)
+```
+
+### Option 3: On-Demand Cache Refresh & Invalidation
+Force an immediate pull after a backend recalibration window or clear cached entries:
+
+```python
+# Refresh immediately for one target
+client.refresh_calibration("ibm_nighthawk_r2", backend=backend)
+
+# Or force refresh on a single compile() call
+result = client.compile(
+    target=qc,
+    target_hardware="ibm_nighthawk_r2",
+    backend=backend,
+    force_refresh_calibration=True,
+)
+
+# Clear cache for one target (or pass None to clear all targets)
+client.clear_calibration_cache("ibm_nighthawk_r2")
+```
+
+### Option 4: Explicit Per-Compilation `calibration` Override
+Pass a custom dictionary on any `compile()`, `compile_with_verification()`, or `compile_batch()` call (highest priority; bypasses cache) and inspect applied metrics via `client.get_metrics(result)`:
+
+```python
+# IBM per-compilation override (t1/t2 in seconds, per-edge 2Q error, per-qubit readout error)
+ibm_cal = {
+    "t1": {"0": 1.85e-4, "1": 2.10e-4, "2": 1.75e-4, "3": 1.90e-4},
+    "t2": {"0": 1.20e-4, "1": 1.45e-4, "2": 1.15e-4, "3": 1.30e-4},
+    "edge_errors": {"0-1": 0.0021, "1-2": 0.0034},
+    "readout_error": {"0": 0.011, "1": 0.014, "2": 0.009, "3": 0.018},
+}
+
+# Quantinuum H1 / H2 / Helios override (provide zzphase_fidelity OR two_qubit_error_rate)
+quantinuum_cal = {
+    "zzphase_fidelity": 0.99921,
+}
+```
+
+---
+
+## Verified Utility-Scale Benchmarks
+
+Benchmarked live against **Vanilla Qiskit Optimization Level 3**, a **Tuned Open-Source Stack**, and **PyTKET Standard** using isolated OS subprocesses on identical hardware coupling maps and native gate sets. Full benchmark details and verification manifests are available at [https://rsp-quantum.com/benchmarks](https://rsp-quantum.com/benchmarks).
+
+* **Isolated Telemetry:** Every engine executes in a fresh isolated OS subprocess reporting pure compilation time and peak process RAM (keeping Nighthawk r2/r3 utility-scale workloads between **464.5 MB and 519.4 MB** and Quantinuum Helios 98Q workloads between **290.6 MB and 568.7 MB**).
+* **Cryptographic Audit Trail:** All outputs are hashed and archived with deterministic SHA-256 receipts verified bit-for-bit reproducible across isolated runs.
+
+### Track 1A: Strictly Lossless Compilation (`epsilon=0.0`) — IBM Nighthawk r2 (`10×12`, 120Q)
+
+| Workload | Rosetta `ibm_nighthawk_r2` (2Q / 2Q Depth) | Qiskit L3 (2Q / 2Q Depth) | Tuned OSS (2Q / 2Q Depth) | PyTKET Std (2Q / 2Q Depth) | Rosetta Time | Qiskit / PyTKET Time | Formal / Exact Verification |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **7Q QFT** | 43 / **30** | 45 / 36 | **40** / 31 | 75 / 58 | 2.02 s | 0.31 s / 2.03 s | Exact Unitary `1.00000000` · SV `1.0` (`2.7e-14` rad) |
+| **12Q QAOA (p=2)** | **75 / 27** | **75 / 27** | **75 / 27** | 154 / 63 | 1.56 s | 0.29 s / 2.58 s | Exact SV `1.00000000` (`1.4e-14` rad) |
+| **16Q QFT** | **293 / 110** | 293 / 128 | 293 / 128 | 453 / 195 | 2.26 s | 0.15 s / 0.81 s | Exact SV `1.00000000` (`1.4e-11` rad) |
+| **20×20 QV** | **1,062 / 333** | 1,068 / 360 | 1,068 / 360 | 1,269 / 378 | 2.12 s | 0.49 s / 5.78 s | Exact SV `1.00000000` (`4.7e-14` rad) |
+| **40Q TFIM** | **195 / 10** | **195 / 10** | **195 / 10** | 390 / 20 | 1.84 s | 0.22 s / 1.20 s | Zero-SWAP · QCEC Verified (0.11 s) |
+| **100Q QFT** *(300 s)* | **6,400** / 1,648 | 6,554 / **1,622** | 6,448 / 1,657 | 17,698 / 2,806 | **3.49 s** | 2.53 s / 45.13 s | Lossless (`eps=0.0`) · SHA-256 `007a4c4151` |
+
+### Track 1B: Strictly Lossless Compilation (`epsilon=0.0`) — Quantinuum System Model H2 (`56Q`)
+
+| Workload | Rosetta `quantinuum_h2` (ZZ / 2Q Depth) | Qiskit L3 (`rzz` / 2Q Depth) | Tuned OSS (ZZ / 2Q Depth) | PyTKET Std (ZZ / 2Q Depth) | Rosetta Time | Qiskit / PyTKET Time | Formal / Exact Verification |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **7Q QFT** | **21 / 11** | **21 / 11** | **21 / 11** | 42 / 22 | 1.45 s | 0.20 s / 0.77 s | Exact SV `1.00000000` (`8.8e-15` rad) |
+| **12Q QAOA (p=2)** | **36 / 10** | **36 / 10** | **36 / 10** | 72 / 20 | 1.29 s | 0.32 s / 1.31 s | Exact SV `1.00000000` (`8.1e-15` rad) |
+| **16Q QFT** | **120 / 29** | **120 / 29** | **120 / 29** | 240 / 58 | 2.75 s | 0.22 s / 4.47 s | Exact SV `1.00000000` (`5.3e-14` rad) |
+| **40Q TFIM** | **195 / 10** | **195 / 10** | **195 / 10** | 390 / 20 | 4.37 s | 0.31 s / 9.08 s | Lossless (`eps=0.0`) · SHA-256 `b6a9fbfa8b` |
+| **56Q QFT** *(300 s)* | **1,717 / 259** | 874 / 109\* | 1,717 / 259 | 2,210 / 218 | **8.81 s** | 0.37 s / 56.71 s | Lossless (`eps=0.0`) · SHA-256 `c62ff55598` |
+
+*\*Numerical Precision Disclosure: An exact 56Q QFT contains 1,540 controlled-phase gates. Qiskit's `rzz` synthesis silently truncates rotations below $\pi / 2^{20}$, leaving 874 gates even at $\epsilon = 0.0$. Rosetta preserves full IEEE-754 precision while compiling 6.4× faster than PyTKET Std.*
+
+### Tracks 2 & 3: Matched-Fidelity Approximate QFT & Stim-Verified GHZ (Nighthawk r2/r3 & Quantinuum H2)
+
+| Track / Workload | Target | Rosetta (2Q / 2Q Depth) | Qiskit L3 (2Q / 2Q Depth) | Tuned OSS (2Q / 2Q Depth) | PyTKET Std (2Q / 2Q Depth) | Rosetta vs. QK / TK Time | Verification / Error Bound |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **T2: 100Q QFT** *($\epsilon=0.01$, unconstr.)* | `ibm_nighthawk_r2` | **1,965 / 993** | 2,639 / 1,131 | 2,639 / 1,131 | 2,946 / 1,235 | 1.65 s vs. 0.60 / 9.12 s | Matched-fidelity baseline ($\Delta_{\text{op}} \le 3.657$) |
+| **T2: 100Q QFT** *($\Delta_{\text{op}} \le 0.01$)* | `ibm_nighthawk_r2` | **4,697** / 1,405 | 5,030 / 1,600 | 4,916 / **1,324** | 6,676 / 1,972 | 3.09 s vs. 1.33 / 15.63 s | Strict analytical bound ($\Delta_{\text{op}} \le 0.0100$) |
+| **T2: 56Q QFT** *($\epsilon=0.01$, unconstr.)* | `quantinuum_h2` | **315 / 109** | 364 / 109 | 364 / 109 | 728 / 218 | 2.55 s vs. 0.27 / 15.86 s | Matched-fidelity baseline ($\Delta_{\text{op}} \le 0.589$) |
+| **T2: 56Q QFT** *($\Delta_{\text{op}} \le 0.01$)* | `quantinuum_h2` | **584 / 109** | 637 / 109 | 637 / 109 | 1,274 / 218 | 3.88 s vs. 0.31 / 29.41 s | Strict analytical bound ($\Delta_{\text{op}} \le 0.0100$) |
+| **T3: 56Q GHZ** *($\epsilon=0.0$)* | `quantinuum_h2` | **55 / 6** | 55 / 55 | — | 55 / 55 | 817 ms vs. 0.21 / 1.27 s | `STIM_EXACT_GHZ_VERIFIED (56Q)` |
+| **T3: 120Q GHZ** *($\epsilon=0.0$)* | `ibm_nighthawk_r2` | **119 / 13** | TIMEOUT (>45 s) | — | 143 / 143 | **818 ms** vs. >45 / 0.78 s | `STIM_EXACT_GHZ_VERIFIED (120Q)` |
+| **T3: 520Q GHZ** *($\epsilon=0.0$)* | `ibm_nighthawk_r3` | **519 / 41** | TIMEOUT (>45 s) | — | 780 / 565 | **990 ms** vs. >45 / 7.09 s | `STIM_EXACT_GHZ_VERIFIED (520Q)` |
+
+### Track 4: Utility-Scale Non-GHZ & Dynamic QEC-Circuit Compilation (`56Q–500Q`, Lossless `epsilon=0.0`)
+
+| Workload (Cap) | Target | Rosetta (2Q / 2Q Depth) | Qiskit L3 (2Q / 2Q Depth) | PyTKET Std (2Q / 2Q Depth) | Rosetta Time | Qiskit / PyTKET Time | Peak RAM (R / QK / TK MB) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **120Q 2D Trotter** *(60 s)* | `ibm_nighthawk_r2` | **1,090 / 20** | **1,090 / 20** | 2,917 / 289 | **965 ms** | 0.34 s / 4.46 s | 480.1 / 361.2 / 386.8 |
+| **120Q 3-Reg QAOA** *(60 s)* | `ibm_nighthawk_r2` | 2,352 / 269 | **2,242 / 249** | 3,699 / 487 | **8.31 s** | 21.56 s / 9.19 s | 492.1 / 367.9 / 388.7 |
+| **500Q 2D Trotter** *(45 s)* | `ibm_nighthawk_r3` | **4,775 / 20** | **4,775 / 20** | TIMEOUT (>45 s) | **2.04 s** | 1.14 s / >45 s | 519.4 / 381.8 / — |
+| **500Q Dynamic QEC-Circuit** *(180 s)* | `ibm_nighthawk_r3` | **1,497 / 503** | **1,497 / 503** | CRASH\* | **3.11 s** | 0.63 s / Crash | 510.8 / 395.4 / — |
+| **56Q Dynamic QEC-Circuit** *(60 s)* | `quantinuum_h2` | **165 / 59** | **165 / 59** | **165 / 59** | **1.27 s** | 0.31 s / 4.64 s | 464.5 / 349.8 / 340.5 |
+
+*\*PyTKET raises a runtime error (`CommutableMeasuresPredicate`) on repeated mid-circuit measurement/reset cycles.*
+
+### Quantinuum Helios (`98Q`) Isolated-Subprocess Benchmarks
+
+Evaluated in isolated subprocesses under matched-fidelity bounds ($\Delta_{\text{op}} \le 0.0100$):
+
+| Workload | Rosetta `quantinuum_helios` (ZZ / 2Q Depth) | Qiskit L3 (`rzz` / 2Q Depth) | Tuned OSS (ZZ / 2Q Depth) | PyTKET Std (ZZ / 2Q Depth) | Rosetta Time | Qiskit / PyTKET Time | Peak RAM (R MB) | Verification / Audit Notes |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **98Q GHZ** *($\epsilon=0.0$)* | **97 / 7**‡ | 97 / 97 | — | 97 / 97 | 272 ms | 33 ms / 1.34 s | 411.2 | `STIM_EXACT_GHZ_VERIFIED (98Q)` · SHA-256 `bf239e2d1b` |
+| **98Q 1D TFIM d=5** *($\epsilon=0.0$)* | **485 / 10** | **485 / 10** | **485 / 10** | 970 / 20 | 1.42 s | 67 ms / 11.77 s | 430.5 | Lossless (`eps=0.0`) · SHA-256 `078750e17d` |
+| **98Q Dynamic QEC-Circuit** *($\epsilon=0.0$)* | **294 / 294** | **294 / 294** | — | **294 / 294** | 802 ms | 66 ms / 5.74 s | 418.7 | Lossless (`eps=0.0`) · SHA-256 `ad8360c58a` |
+| **98Q QFT Lossless** *($\epsilon=0.0$)* | **3,565 / 511** | 1,672 / 193\* | 3,565 / 511 | 4,394 / 386 | **9.69 s** | 206 ms / 65.62 s | 568.7 | IEEE-754 Exact · SHA-256 `51d6fa3949` |
+| **98Q QFT Approx** *($\Delta_{\text{op}} \le 0.01$)* | **382 / 193** | 1,183 / 193 | **382 / 193** | 2,366 / 386 | **4.01 s** | 146 ms / 32.35 s | 465.1 | Strict bound ($\Delta_{\text{op}} \le 0.0100$) · SHA-256 `9a27167771` |
+| **98Q QFT Approx + Helios Angle Floor** | **382 / 193** | — | — | — | **3.09 s** | — | 464.8 | Strict bound ($\Delta_{\text{op}} \le 0.0100$) · SHA-256 `9a27167771`† |
+
+*\*98Q Numerical Precision Disclosure: An exact 98Q QFT contains 4,753 controlled-phase gates. Qiskit L3 silently truncates rotations below $\pi / 2^{20}$, leaving 1,672 gates even at $\epsilon = 0.0$. Rosetta preserves full IEEE-754 precision ($-18.9\%$ 2Q gates and $6.8\times$ faster vs. PyTKET Std).*
+
+*†Helios Angle-Floor Check: All surviving rotations exceed Helios control-system minimums, adding zero residual floor error and reproducing the identical deterministic SHA-256 digest (`9a27167771`).*
+
+*‡Helios Parallel Gate Zones: On Helios's 4 parallel 2Q gate zones, Rosetta's logarithmic-depth GHZ schedule saturates all 4 zones to reach the exact 26-cycle physical lower bound vs. 97 serial cycles for Qiskit L3 and PyTKET Std ($3.7\times$ physical 2Q cycle reduction).*
+
+### IBM Verification & Clifford Doping Benchmarks *(Annual & Enterprise Licenses)*
+
+| Validation Suite | Target & Workload | Observed Metric | Verification / Audit Notes |
+| :--- | :--- | :--- | :--- |
+| **Noiseless Ideal Integrity** | Heavy-Hex, Nighthawk r2, `ecr`-only Eagle (4Q–6Q) | `1.000000` reduced-state fidelity (0 collisions, 0 non-ISA gates) | Verified across both `inflight` and `terminal` spectator placement |
+| **Deterministic Fault Injection** | Nighthawk r2 6Q GHZ (parity checks) | `100%` X-fault detection (retention `1.0 → 0.0`) | Native commuting parity checks capture bit flips on coupled data |
+| **Explicit Symmetry Check** | Nighthawk r2 Non-Clifford 6Q GHZ | `1.000000` fidelity; `100%` X-fault detection | Explicit invariants activate parity verification cleanly |
+| **Per-Compile Calibration A/B** | Heterogeneous 12Q square grid, 6Q GHZ (`16,000` shots) | GHZ Z-pop `0.8455 → 0.9345` (**-57.6% error**); retention `55.0% → 96.8%` (**+41.8 pp**) | Avoided degraded couplers and noisy readout qubits automatically |
+| **Exact QPD Recombination** | Heavy-Hex (4Q Non-Clifford) & Nighthawk r2 (3Q–6Q) | Max error $\le 1.89 \times 10^{-15}$ | Zero discretization variance; zero overhead on pure-Clifford inputs |
+| **Sampling Deduplication** | Heavy-Hex (`k=7 → 10` non-Clifford gates, 512 raw samples) | `227` unique kernels (`-55.7%` circuits) | Exact weight consolidation reduces QPU job count |
+| **Noisy Aer: Spacetime Only** | Nighthawk r2 6Q GHZ (80% normal + 20% crosstalk burst) | GHZ Z-pop `0.7805 → 0.9098` (**-58.9% error**) | `77.6%` shot retention with Hybrid checks + in-flight spectators |
+| **Noisy Aer: Full Composed** | Nighthawk r2 6Q Non-Clifford GHZ (5 trials × 18,000 equal shots) | $\langle X^{\otimes 6} \rangle$ RMSE `0.1637 → 0.1047` (**-36.0% RMSE**) | Full verification enabled across all kernels; `76.1%` retention |
+| **Utility-Scale (100Q)** | Nighthawk r2 (100Q, `k=4` + inflight) | `752.3 ms` total (`326.8 MB` peak RAM) | Reproducible SHA-256 `12415b724c` |
+| **Utility-Scale (500Q)** | Nighthawk r3 (500Q, `k=4` + inflight) | `919.3 ms` total (`349.1 MB` peak RAM) | Reproducible SHA-256 `b131093905` |
+
+### Quantinuum QCCD Error Detection, Iceberg QED & Idle-Data DD Benchmarks *(Enterprise License)*
+
+| Validation Suite | Target & Workload | Observed Metric | Verification / Audit Notes |
+| :--- | :--- | :--- | :--- |
+| **Noiseless Ideal Integrity** | H1, H2, Helios (4Q/6Q GHZ, 3Q/4Q Non-Clifford) | `1.000000` fidelity / `1.0` retention (0 non-ISA ops) | `5/5` native checks passed across hybrid and Iceberg QED modes |
+| **Deterministic Fault Injection** | H2 6Q GHZ & Helios 4Q Non-Clifford (Iceberg `[[6, 4, 2]]`) | `100%` X & Z fault detection (retention `1.0 → 0.0`) | Stabilizer and flagged Iceberg checks capture all 1Q faults |
+| **Deterministic Leakage Capture** | H2 4Q GHZ & Helios 4Q GHZ | `100%` leakage detection (ret. `1.0 → 0.0`; 0 ancillas on Helios) | Native leakage detection on H2; zero-ancilla native heralding on Helios |
+| **Noisy Aer: H2 Hybrid** | H2 6Q GHZ (24,000 shots; $p_{2q}=0.0025$, $p_{\text{leak}}=0.006$) | GHZ Z-pop `0.9602 → 0.9675` (**-18.2% error**) | `84.3%` retention; combined leakage and parity filtering |
+| **Noisy Aer: Helios Hybrid** | Helios 6Q GHZ (24,000 shots; $p_{2q}=0.002$, $p_{\text{leak}}=0.006$) | GHZ Z-pop `0.9602 → 0.9834` (**-58.2% error**) | `91.2%` net retention; native Helios leakage heralding + disjoint checks |
+| **Noisy Aer: Helios Iceberg QED** | Helios 4Q Non-Clifford TFIM `d=4` (`[[6, 4, 2]]`, 24,000 shots) | TVD `0.0294 → 0.0186` (**-36.8% TVD error**) | `71.7%` net retention (flagged Iceberg + Helios leakage heralding) |
+| **Noisy Aer: Idle-Data CPMG DD** | Helios 6Q Staggered Circuit ($\delta = 0.08$ rad/layer, 0 ancillas) | TVD `0.2604 → 0.2380` (**-8.6% TVD error**) | `100.0%` shot retention with zero extra qubits |
+| **Utility-Scale H2 (`52L → 56P`)** | H2 52Q 1D TFIM `d=3` (Iceberg `[[54, 52, 2]]`) | `532.0 ms` total (`285.7 MB` peak RAM) | `476` ZZPhase · SHA-256 `9bcc1cf93a` |
+| **Utility-Scale Helios (`94L → 98P`)** | Helios 94Q 1D TFIM `d=3` (Iceberg `[[96, 94, 2]]`) | `1,148.7 ms` total (`293.5 MB` peak RAM) | `854` ZZPhase · SHA-256 `9c6b99c0b2` |
+| **Utility-Scale Helios (94Q Hybrid)** | Helios 94Q 1D TFIM `d=3` (Heralded Leakage + CPMG DD) | `710.3 ms` total (`290.6 MB` peak RAM) | `279` ZZPhase · SHA-256 `34612fba49` |
+
+### Quantinuum Distance-3 `[[7, 1, 3]]` Steane QEC & Logical Clifford Doping Benchmarks *(Enterprise License)*
+
+| Validation Suite | Target & Workload | Observed Metric | Verification / Audit Notes |
+| :--- | :--- | :--- | :--- |
+| **Noiseless Logical Integrity** | Helios 1L Clifford, 2L Bell, 3L GHZ | `1.000000` logical integrity / `1.0` retention (0 non-native ops) | Exact logical phase and statevector equivalence verified |
+| **Formal Circuit-Level $d_{\text{eff}} = 3$** | 1L–3L Memory/Bell/Clifford/GHZ + **13L → 93P Helios** | **`d_eff = 3`** (`wt1 = 0, wt2 = 0` on all circuits); `13L → 93P` in `41.2 ms` (`1,019 ZZPhase`) | Formally verified via Stim Detector Error Models |
+| **Exhaustive Single-Fault Audit** | 6 circuits (1L 1r/3r, 2L Bell/Clifford, 3L GHZ) | **`16,595 / 16,595`** single faults corrected (**0 logical errors**) | All single-qubit and hook faults corrected offline |
+| **Helios Break-Even (100k Shots)** | 1L Memory (`1r–9r`), 2L Bell, 3L GHZ ($p_{2q} = 0.0008$) | 1L `1r`: `0.141% → 0.0232%` (**6.1×**); 1L `9r`: **2.0×**; 2L Bell: **3.1×**; 3L GHZ: **2.7×** | Active QEC keeps retention flat at **`99.10%`** across `1 → 9` rounds (`98.31%` Bell, `97.39%` GHZ) |
+| **Logical QPD Exact + $d_{\text{eff}} = 3$** | 2L Non-Clifford (`Rz`, `PhasedX`, `ZZPhase`) | Max error $\le 1.11 \times 10^{-16}$ across $\langle ZZ \rangle, \langle XX \rangle, \langle YY \rangle, \langle XZ \rangle$ | **27/27** doped kernels formally proven `d_eff = 3`; sampling deduplication `-31.2%` circuits |
+| **Equal-Shot Helios RMSE** | 2L Non-Clifford $\langle XX \rangle$ (`5 × 30,000` shots, $p_{2q} = 0.0008$) | RMSE `0.0120 → 0.0098` (**-18.6% RMSE**; bias `0.0119 → 0.0086`) | `98.28%` retention via optimized shot allocation |
+
+---
+
+## Three-Tier Formal Equivalence Verification Protocol
+
+1. **Tier 1 ($\le 20$ Qubits — Exact Unitary & Statevector Verification):** Exact unitary overlap (`1.00000000` on 7Q QFT) and multi-probe statevector checks confirming `1.00000000` fidelity and constant global phase drift $\le 1.4 \times 10^{-11}\text{ rad}$ across Nighthawk r2 and Quantinuum H2.
+2. **Tier 2 ($56\text{–}1,000+$ Qubits — Formal Stabilizer & Circuit-Level DEM Audits via Stim):** Formal verification of `56Q H2`, `98Q Helios`, `120Q Nighthawk r2`, `520Q Nighthawk r3`, and `1,000Q` GHZ circuits in milliseconds, plus circuit-level Detector Error Model (DEM) $d_{\text{eff}} = 3$ proofs on `[[7, 1, 3]]` Steane circuits up to `13L → 93P` Helios.
+3. **Tier 3 ($15\text{–}100$ Qubits — Formal Equivalence Checking & Analytical Bounds):** Automated equivalence checking via MQT QCEC (`40Q TFIM` verified in `0.11 s`) paired with deterministic analytical operator-norm error bounds ($\Delta_{\text{op}} \le 0.0100$) on approximate runs.
+
+---
+
+## SageMaker Container Interface
+
+The Rosetta Precompiler container conforms to standard Amazon SageMaker AI serving conventions:
+* **`GET /ping`**: Health check endpoint returning HTTP `200`.
+* **`POST /invocations`**: Private compilation endpoint invoked via `RSPClient` (supporting Real-Time inference, Real-Time response streaming up to 8 minutes, and Batch Transform jobs up to 60 minutes with automatic payload compression and cryptographic SHA-256 digest verification).
+
+---
+
+## Contact & Documentation
+
+* **Benchmarks & Formal Verification Dossier:** [https://rsp-quantum.com/benchmarks](https://rsp-quantum.com/benchmarks)
+* **Website:** [https://www.rsp-quantum.com](https://www.rsp-quantum.com)
+* **Private Evaluation Trials & Technical Support:** `Jallen@rspquantum.com`
