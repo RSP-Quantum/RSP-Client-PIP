@@ -1,2 +1,2 @@
-!pip install -U "rsp-quantum[ibm] @ git+https://github.com/<YOUR_ORG>/rosetta-client.git@v1.0.0"
+!pip install -U "rsp-quantum[ibm] @ git+https://github.com/RSP-Quantum/RSP-Client-PIP.git@v1.0.0"
 !python -c "from rsp_client import RSPClient; print(RSPClient)"
