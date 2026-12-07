@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rsp-quantum"
+version = "1.0.0"
+description = "RSP Quantum Rosetta Precompiler Client SDK for Amazon SageMaker AI"
+requires-python = ">=3.9"
+dependencies = [
+    "boto3>=1.28.0",
+    "numpy>=1.24.0",
+]
+
+[project.optional-dependencies]
+ibm = ["qiskit>=1.0"]
+quantinuum = ["pytket>=1.25"]
+braket-ibm = ["qiskit>=1.0", "qiskit-braket-provider>=0.4"]
+braket-quantinuum = ["pytket>=1.25", "pytket-braket>=0.34"]
+fireopal = ["qiskit>=1.0", "fire-opal>=8.0", "qiskit-ibm-catalog>=0.3"]
+http = ["requests>=2.28"]
+all = [
+    "qiskit>=1.0",
+    "pytket>=1.25",
+    "pytket-qiskit>=0.50",
+    "requests>=2.28",
+]
+
+[tool.setuptools]
+py-modules = ["rsp_client"]
