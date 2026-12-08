@@ -6,8 +6,8 @@ A formally verified, hardware-aware quantum precompiler deployed privately insid
 
 Operating strictly at the **precompilation and circuit-preparation layer**, Rosetta Precompiler combines proprietary structure-aware algebraic optimization, fidelity-budgeted **Rosetta Core Compression**, and hardware-native gate-set compilation (`{ecr, cz, rz, sx, x}` on IBM Heavy-Hex; `{cz, rzz, rx, rz, sx, x}` on IBM Nighthawk; `{ZZPhase, PhasedX, Rz}` on Quantinuum), with server-side verification, mitigation, and QEC modules licensed by tier:
 * **Core Precompiler (All Tiers):** Lossless & $\Delta_{\text{op}}$-budgeted compilation across IBM Heavy-Hex, IBM Nighthawk r2/r3, and Quantinuum H1/H2/Helios, plus Q-CTRL Fire Opal and Amazon Braket handoff.
-* **IBM Verification & Mitigation *(Annual & Enterprise Licenses)*:** Server-side **Spacetime Verification & Spectator Telemetry** and **Clifford Doping** inside your private SageMaker container.
-* **Quantinuum QED & Distance-3 Fault-Tolerant QEC *(Enterprise License)*:** Server-side **QCCD Leakage Detection/Heralding, All-to-All Stabilizer Checks, `[[k+2, k, 2]]` Iceberg QED, Idle-Data Dynamical Decoupling (DD)**, and **`[[7, 1, 3]]` Steane Distance-3 Compiler, Offline Flag-Aware Decoder & Logical Clifford Doping Bridge**.
+* **IBM Verification, Mitigation & Quantinuum QED/Suppression *(Annual & Enterprise Licenses Only)*:** Server-side **IBM Spacetime Verification & Spectator Telemetry** (`rosetta_spacetime.py`), **IBM Clifford Doping** (`rosetta_clifford_doping.py`), and **Quantinuum QCCD Leakage Detection/Heralding, All-to-All Stabilizer Checks, `[[k+2, k, 2]]` Iceberg QED & Idle-Data Dynamical Decoupling** (`rosetta_quantinuum_qec.py`) inside your private SageMaker container.
+* **Quantinuum Distance-3 Fault-Tolerant QEC *(Enterprise License Only)*:** Server-side **`[[7, 1, 3]]` Steane Distance-3 Compiler, Offline Flag-Aware Decoder & Logical Clifford Doping Bridge** (`rosetta_quantinuum_steane.py`).
 
 Complements downstream runtime error suppression and mitigation stacks—including **Q-CTRL Fire Opal** *(built-in SDK handoff)*, **IBM Qiskit Runtime** (DD, Pauli twirling, TREX, ZNE, PEA), **Qedma QESEM**, **Algorithmiq TEM**, **Quantum Elements Orbit**, **Mitiq**, **Quantinuum Qermit**, and **Keysight True-Q**—as well as real-time hardware QEC decoders.
 
@@ -24,11 +24,13 @@ Complements downstream runtime error suppression and mitigation stacks—includi
 | **Q-CTRL Fire Opal & Amazon Braket Handoff** | Included | Included | Included |
 | **Real-Time Endpoints** *(60 s standard / 8 min streaming, up to 25 MB)* | Included | Included | Included |
 | **Batch Transform** *(up to 60 min / 100 MB)* | Optional *(see AWS Marketplace pricing)* | Included | Included |
-| **IBM Spacetime Verification & Clifford Doping** | — | Included | Included |
-| **Quantinuum QCCD QED, Iceberg `[[k+2, k, 2]]` & Idle-Data DD** | — | — | Included |
-| **Quantinuum Distance-3 `[[7, 1, 3]]` Steane QEC & Offline Decoder** | — | — | Included |
+| **IBM Spacetime Verification & Clifford Doping** (`rosetta_spacetime.py`, `rosetta_clifford_doping.py`) | — | Included | Included |
+| **Quantinuum QCCD QED, Iceberg `[[k+2, k, 2]]` & Idle-Data DD** (`rosetta_quantinuum_qec.py`) | — | Included | Included |
+| **Quantinuum Distance-3 `[[7, 1, 3]]` Steane QEC & Offline Decoder** (`rosetta_quantinuum_steane.py`) | — | — | Included |
 
-> **Full-Feature Private Evaluation Trials:** Public Pay-As-You-Go deployments include the Core Precompiler only. Organizations evaluating IBM Verification/Clifford Doping, Quantinuum QED/Iceberg, or Distance-3 Steane QEC can request a time-boxed **AWS Marketplace Private Evaluation Offer** to test the full Annual or Enterprise feature set privately inside their own AWS account. Contact `Jallen@rspquantum.com` with your AWS Account ID to enable an evaluation.
+> **Module Availability Note:** `rosetta_spacetime.py`, `rosetta_clifford_doping.py`, and `rosetta_quantinuum_qec.py` are only available with an **Annual** or **Enterprise** license. `rosetta_quantinuum_steane.py` is only available with an **Enterprise** license.
+>
+> **Full-Feature Private Evaluation Trials:** Public Pay-As-You-Go deployments include the Core Precompiler only. Organizations evaluating IBM Verification/Clifford Doping (`rosetta_spacetime.py`, `rosetta_clifford_doping.py`), Quantinuum QED/Iceberg (`rosetta_quantinuum_qec.py`), or Distance-3 Steane QEC (`rosetta_quantinuum_steane.py`) can request a time-boxed **AWS Marketplace Private Evaluation Offer** to test the full Annual or Enterprise feature set privately inside their own AWS account. Contact `Jallen@rspquantum.com` with your AWS Account ID to enable an evaluation.
 
 ---
 
@@ -39,9 +41,9 @@ Complements downstream runtime error suppression and mitigation stacks—includi
 | **`ibm_heavy_hex`** | IBM Heavy-Hex | Dynamic Heavy-Hex lattice | `ecr`, `cz`, `rz`, `sx`, `x` | SWAP-free GHZ synthesis, adaptive planar routing, $\Delta_{\text{op}}$-budgeted core compression; Spacetime Verification & Clifford Doping *(Annual/Enterprise)* |
 | **`ibm_nighthawk_r2`** | IBM Nighthawk r2 | 120Q (`10×12` 4-connected grid) | `cz`, `rzz`, `rx`, `rz`, `sx`, `x` | Native fractional `rzz`/`rx`, zero-SWAP grid embedding; Spacetime Verification & native Clifford Doping *(Annual/Enterprise)* |
 | **`ibm_nighthawk_r3`** | IBM Nighthawk r3 | 520Q (`20×26` 4-connected grid) | `cz`, `rzz`, `rx`, `rz`, `sx`, `x` | Utility-scale 4-connected square-lattice routing, dynamic QEC-circuit safety; Spacetime Verification & Clifford Doping *(Annual/Enterprise)* |
-| **`quantinuum_h1`** | Quantinuum H1 | 20Q all-to-all (5 gate zones) | `ZZPhase`, `PhasedX`, `Rz` | Noise-aware native 2Q synthesis, log-depth GHZ; QCCD QED/Iceberg/DD & `2L → 16P` Steane `[[7, 1, 3]]` QEC *(Enterprise)* |
-| **`quantinuum_h2`** | Quantinuum H2 | 56Q all-to-all (4 gate zones) | `ZZPhase`, `PhasedX`, `Rz` | Noise-aware native 2Q synthesis, log-depth GHZ, 56Q capacity warnings; `52L → 56P` Iceberg QED & `7L → 51P` Steane `[[7, 1, 3]]` QEC *(Enterprise)* |
-| **`quantinuum_helios`** | Quantinuum Helios | 98Q all-to-all (8 gate zones / 4 parallel 2Q) | `ZZPhase`, `PhasedX`, `Rz` | Calibrated default 2Q fidelity, strict lossless lock (`epsilon <= 0.0`), hardware angle-floor enforcement; native leakage heralding, `94L → 98P` Iceberg QED & `13L → 93P` Steane `[[7, 1, 3]]` QEC *(Enterprise)* |
+| **`quantinuum_h1`** | Quantinuum H1 | 20Q all-to-all (5 gate zones) | `ZZPhase`, `PhasedX`, `Rz` | Noise-aware native 2Q synthesis, log-depth GHZ; QCCD QED/Iceberg/DD *(Annual/Enterprise)* & `2L → 16P` Steane `[[7, 1, 3]]` QEC *(Enterprise)* |
+| **`quantinuum_h2`** | Quantinuum H2 | 56Q all-to-all (4 gate zones) | `ZZPhase`, `PhasedX`, `Rz` | Noise-aware native 2Q synthesis, log-depth GHZ, 56Q capacity warnings; `52L → 56P` Iceberg QED *(Annual/Enterprise)* & `7L → 51P` Steane `[[7, 1, 3]]` QEC *(Enterprise)* |
+| **`quantinuum_helios`** | Quantinuum Helios | 98Q all-to-all (8 gate zones / 4 parallel 2Q) | `ZZPhase`, `PhasedX`, `Rz` | Calibrated default 2Q fidelity, strict lossless lock (`epsilon <= 0.0`), hardware angle-floor enforcement; native leakage heralding & `94L → 98P` Iceberg QED *(Annual/Enterprise)*; `13L → 93P` Steane `[[7, 1, 3]]` QEC *(Enterprise)* |
 
 *(Target aliases `"h1"`, `"h2"`, `"helios"`, and `"helios-1"` are also accepted.)*
 
@@ -72,29 +74,29 @@ Complements downstream runtime error suppression and mitigation stacks—includi
 | **`"single"`** | Any width (up to 520Q+) | High-throughput planar routing | Maximum speed, utility-scale circuits, Nighthawk Clifford Doping, and Q-CTRL Fire Opal handoff |
 | **`"double"`** | Mid-scale dense circuits | High-effort adaptive planar routing | Lowest 2Q gate count and 2Q depth on dense mid-scale circuits |
 
-### Server-Side IBM Verification & Clifford Doping *(Annual & Enterprise Licenses)*
-Executed privately inside your Amazon SageMaker AI container via `client.compile_with_verification(...)`, paired with lightweight shot post-selection and expectation recombination helpers in `RSPClient`:
+### Server-Side IBM Verification & Clifford Doping *(Annual & Enterprise Licenses Only)*
+Powered by `rosetta_spacetime.py` and `rosetta_clifford_doping.py`, executed privately inside your Amazon SageMaker AI container via `client.compile_with_verification(...)`, paired with lightweight shot post-selection and expectation recombination helpers in `RSPClient`:
 
-* **Spacetime Verification:**
+* **Spacetime Verification (`rosetta_spacetime.py`):**
   * **Zero-Collision Qubit Allocation:** Guarantees zero qubit conflicts and `1.000000` ideal reduced-state fidelity across routed circuits.
   * **Verified Commuting Parity Checks (`mode="symmetry"` / `"hybrid"`):** Inserts hardware-native commuting parity checks (automatically adapted to CZ or ECR backends) whenever circuit symmetries are formally verified or explicitly declared via `explicit_zz_symmetries`.
   * **In-Flight & Terminal Boundary Spectators (`mode="spectator"` / `"hybrid"`):** Schedules decoupled boundary spectator probes (`spectator_placement="inflight"` default, or `"terminal"`) for shot-level post-selection via `client.post_select_spacetime_counts()`.
   * **Optional Per-Compilation Calibration Scoring:** When a live `backend` or per-call `calibration` dictionary is supplied, Rosetta scores candidate ancillas and spectators using live noise metrics—avoiding degraded couplers and noisy readout qubits—with optional `max_ancilla_edge_error` and `max_readout_error` guardrails. When omitted, selection remains strictly deterministic for bit-for-bit reproducible SHA-256 receipts.
-* **Clifford Doping:**
+* **Clifford Doping (`rosetta_clifford_doping.py`):**
   * **Minimum-Overhead Quasi-Probability Decomposition (QPD):** Decomposes supported 1Q and Nighthawk native 2Q non-Clifford rotations under optional `max_doped_gates` and `max_gamma` ceilings.
   * **Exact & Deduplicated Sampling Modes:** Uses exact enumeration for shallow non-Clifford counts (`< 1.89e-15` recombination error) and deduplicated sampling at larger scale, with zero overhead on pure-Clifford inputs.
   * **Unified Composition:** Composing Clifford Doping ahead of Spacetime Verification unlocks verified parity checks across non-Clifford workloads, with unbiased expectation recombination via `client.recombine_qpd_expectation()`.
 
-### Server-Side Quantinuum QCCD QED, Iceberg & Idle-Data DD *(Enterprise License)*
-Trapped-ion-native post-compilation error-detection and suppression pass executed inside your private SageMaker container via `client.compile_with_verification(..., enable_quantinuum_qec=True)` with shot post-selection and logical decoding via `client.post_select_quantinuum_counts()`:
+### Server-Side Quantinuum QCCD QED, Iceberg & Idle-Data DD *(Annual & Enterprise Licenses Only)*
+Powered by `rosetta_quantinuum_qec.py`, a trapped-ion-native post-compilation error-detection and suppression pass executed inside your private SageMaker container via `client.compile_with_verification(..., enable_quantinuum_qec=True)` with shot post-selection and logical decoding via `client.post_select_quantinuum_counts()`:
 
 * **Leakage Detection & Helios Heralding (`mode="leakage"` / `"hybrid"`):** Supports native leakage-detection gadgets on H1/H2 and zero-ancilla native leakage heralding on Helios to filter leaked shots prior to readout.
 * **All-to-All Disjoint Stabilizer Verification (`mode="symmetry"` / `"hybrid"`):** Schedules verified commuting Pauli stabilizer checks (or user-declared `explicit_symmetries`) exploiting all-to-all connectivity with zero planar SWAP overhead.
 * **High-Rate `[[k+2, k, 2]]` Iceberg QED Encoding (`mode="iceberg"`):** Compiles native `{ZZPhase, PhasedX, Rz}` circuits into the distance-2 Iceberg error-detection code with automated syndrome verification and classical logical bitstring decoding—scaling to full chip capacity (`52L → 56P` on H2, `94L → 98P` on Helios).
 * **Zero-Ancilla Idle-Data Dynamical Decoupling (`mode="dd"` / `"hybrid"`):** Inserts balanced native refocusing sequences (`"cpmg"` or `"xy4"`) onto idle data ions at 100% shot retention and zero extra qubit cost.
 
-### Server-Side Quantinuum Distance-3 Steane QEC *(Enterprise License)*
-True distance-3 ($d_{\text{eff}} = 3$) fault-tolerant compilation and server-side offline error correction for Quantinuum H1 (`2L → 16P`), H2 (`7L → 51P`), and Helios (`13L → 93P`), invoked via `client.compile_with_verification(..., enable_quantinuum_steane=True)`, `client.decode_steane_counts()`, and `client.allocate_steane_shots()`:
+### Server-Side Quantinuum Distance-3 Steane QEC *(Enterprise License Only)*
+Powered by `rosetta_quantinuum_steane.py`, providing true distance-3 ($d_{\text{eff}} = 3$) fault-tolerant compilation and server-side offline error correction for Quantinuum H1 (`2L → 16P`), H2 (`7L → 51P`), and Helios (`13L → 93P`), invoked via `client.compile_with_verification(..., enable_quantinuum_steane=True)`, `client.decode_steane_counts()`, and `client.allocate_steane_shots()`:
 
 * **Fault-Tolerant Encoding & Transversal Cliffords:** Compiles logical Clifford circuits into native `{ZZPhase, PhasedX, Rz}` with verified fault-tolerant state preparation and transversal logical Clifford gates requiring zero lattice surgery.
 * **Flagged Syndrome Extraction:** Schedules fault-tolerant stabilizer verification formally proven to preserve full distance $d_{\text{eff}} = 3$, with support for Helios native leakage heralding and optional idle-data DD (`"cpmg"` / `"xy4"`).
@@ -247,7 +249,9 @@ print(client.get_metrics(approx_res, target=tk_circ))
 
 ### 3. Server-Side Verification, Clifford Doping, Quantinuum QED & Distance-3 Steane QEC
 
-#### IBM: Spacetime Verification + Clifford Doping *(Annual & Enterprise Licenses)*
+#### IBM: Spacetime Verification + Clifford Doping *(Annual & Enterprise Licenses Only)*
+*Server-side modules: `rosetta_spacetime.py`, `rosetta_clifford_doping.py`.*
+
 ```python
 # One-call server-side precompile + Clifford Doping + calibration-aware Spacetime Verification
 verified = client.compile_with_verification(
@@ -274,7 +278,9 @@ print(client.get_metrics(verified))
 # expval = client.recombine_qpd_expectation(kernel_expvals, verified)
 ```
 
-#### Quantinuum: QCCD Error Detection, Iceberg QED & Idle-Data DD *(Enterprise License)*
+#### Quantinuum: QCCD Error Detection, Iceberg QED & Idle-Data DD *(Annual & Enterprise Licenses Only)*
+*Server-side module: `rosetta_quantinuum_qec.py`.*
+
 ```python
 # Hybrid mode: Helios native leakage heralding (or H1/H2 LDGs) + disjoint stabilizers + CPMG DD
 qec_res = client.compile_with_verification(
@@ -295,9 +301,11 @@ print(client.get_metrics(qec_res))
 # kept_counts, retention = client.post_select_quantinuum_counts(raw_counts, qec_res)
 ```
 
-#### Quantinuum: Distance-3 `[[7, 1, 3]]` Steane QEC *(Enterprise License)*
+#### Quantinuum: Distance-3 `[[7, 1, 3]]` Steane QEC *(Enterprise License Only)*
+*Server-side module: `rosetta_quantinuum_steane.py`.*
+
 ```python
-# Clifford circuit -> single d_eff=3 Steane circuit (e.g. 2L -> 16P, up to 13L -> 93P on Helios)
+# Clifford circuit -> single d_eff=3 Steane circuit (H1 <= 2L, H2 <= 7L, Helios <= 13L)
 steane_res = client.compile_with_verification(
     target=clifford_tk_circ,
     target_hardware="quantinuum_helios",
@@ -305,15 +313,18 @@ steane_res = client.compile_with_verification(
     enable_quantinuum_steane=True,
     quantinuum_steane_kwargs={
         "syndrome_interval": 4,
-        "dd_sequence": "cpmg",
+        "qec_scope": "touched",     # "touched" (default) or "all"
+        "use_flags": True,          # Chao-Reichardt flag ancilla (d_eff=3)
+        "dd_sequence": "cpmg",      # "none" (default), "cpmg", or "xy4"
     },
     verify_digest=True,
 )
 
-# Server-side offline flag-aware decoding (PyTKET tuple counts, Qiskit strings, or 2D Stim arrays):
+# Server-side offline flag-aware decoding (requires a live Real-Time endpoint;
+# accepts PyTKET tuple counts, Qiskit bitstrings, or 2D Stim measurement arrays):
 # logical_counts, report = client.decode_steane_counts(raw_counts, steane_res)
 
-# Shallow non-Clifford circuit -> d_eff=3 Steane logical Clifford Doping ensemble
+# Shallow non-Clifford circuit -> complete logical Clifford Doping + d_eff=3 Steane ensemble
 steane_doped = client.compile_with_verification(
     target=nonclifford_tk_circ,
     target_hardware="quantinuum_helios",
@@ -321,17 +332,36 @@ steane_doped = client.compile_with_verification(
     enable_quantinuum_steane=True,
     enable_clifford_doping=True,
     quantinuum_steane_kwargs={
-        "measurement_basis": "XX",
-        "max_doped_gates": 6,
+        "measurement_basis": "XX",  # Rotates logical blocks into target Pauli basis before Z readout
+        "max_doped_gates": 6,       # Must cover all non-Clifford logical sites
     },
     verify_digest=True,
 )
 
-# Optimized shot allocation, batch dispatch, per-kernel decode & unbiased recombination:
+# Importance-weighted shot allocation, batch dispatch, per-kernel decode & unbiased recombination:
 # shots_per_kernel = client.allocate_steane_shots(30_000, steane_doped)
 # sub = client.submit_to_hardware(steane_doped, backend=q_backend, shots=shots_per_kernel)
+# kernel_expvals = []
+# for k, raw_k in enumerate(raw_kernel_counts):
+#     decoded_k, _ = client.decode_steane_counts(raw_k, steane_doped, kernel_index=k)
+#     kernel_expvals.append(client.expectation_from_steane_decoded(decoded_k, support_qubits=[0, 1]))
 # expval = client.recombine_qpd_expectation(kernel_expvals, steane_doped)
 ```
+
+#### Verification, Mitigation & QEC Module Reference
+
+All verification, mitigation, and QEC passes execute **server-side** inside the private SageMaker container (no extra client-side packages required beyond `rsp-quantum[ibm]` or `rsp-quantum[quantinuum]`).
+
+| Server-Side Module & License Tier | `compile_with_verification()` Flag & Kwargs | Key Parameters *(Defaults)* | Constraints & Usage Notes |
+| :--- | :--- | :--- | :--- |
+| **`rosetta_spacetime.py`** — IBM Spacetime Verification *(Annual / Enterprise)* | `enable_spacetime=True`, `spacetime_kwargs={...}` | `mode` (`"hybrid"` \| `"symmetry"` \| `"spectator"`), `spectator_placement` (`"inflight"` \| `"terminal"`), `max_stabilizer_checks` (`2`), `max_spectator_probes` (`2`), `spectator_rounds` (`1`), `stabilizer_max_qubits` (`18`), `explicit_zz_symmetries`, `max_ancilla_edge_error`, `max_readout_error` | Auto-symmetry detection runs up to `18` touched qubits on Clifford circuits; pass `explicit_zz_symmetries=[(q1, q2)]` for larger or non-Clifford circuits. Use `submit_to_hardware()` to auto-lock the layout (`preserve_spacetime_lock=True`), and pass `circuit=isa_qc` to `post_select_spacetime_counts()` for name-based register matching. |
+| **`rosetta_clifford_doping.py`** — IBM Clifford Doping *(Annual / Enterprise)* | `enable_clifford_doping=True`, `doping_kwargs={...}` | `max_doped_gates` (`4`, or `64` if `max_gamma` set), `max_gamma` (`None`), `pec_samples` (`100`), `exact_max_terms` (`243`), `selection_policy` (`"min_gamma"` \| `"circuit_order"`), `dope_rx` (`True`), `dope_rzz` (`True`), `deduplicate_samples` (`True`) | Supports partial doping (un-doped gates stay exact). On Nighthawk, omitting `routing_pass` automatically selects `"single"`. Recombine with `client.recombine_qpd_expectation()`. |
+| **`rosetta_quantinuum_qec.py`** — Quantinuum QCCD QED / Iceberg / DD *(Annual / Enterprise)* | `enable_quantinuum_qec=True`, `quantinuum_qec_kwargs={...}` | `mode` (`"hybrid"` \| `"leakage"` \| `"symmetry"` \| `"iceberg"` \| `"dd"`), `leakage_strategy` (`"auto"` \| `"gadget"` \| `"heralded"`), `max_symmetry_checks` (`4`), `explicit_symmetries`, `stabilizer_max_qubits` (`20`), `syndrome_interval` (`8`), `dd_sequence` (`"cpmg"` \| `"xy4"` \| `"none"`), `min_idle_layers` (`4`), `allow_capacity_fallback` (`True`) | Mutually exclusive with `enable_quantinuum_steane`. Iceberg requires `k_eff + 4` physical qubits (max `16L` H1, `52L` H2, `94L` Helios) and falls back to `"hybrid"` on overflow or dynamic circuits when `allow_capacity_fallback=True`. On Helios, `leakage_strategy="auto"` outputs `heralded_leakage_qubits` metadata for native zero-ancilla `measure_leaked()` readout. |
+| **`rosetta_quantinuum_steane.py`** — Quantinuum Distance-3 Steane QEC *(Enterprise Only)* | `enable_quantinuum_steane=True` *(+ optional `enable_clifford_doping=True`)*, `quantinuum_steane_kwargs={...}` | `syndrome_interval` (`4`), `syndrome_rounds_per_check` (`1`), `qec_scope` (`"touched"` \| `"all"`), `qec_after_2q` (`False`), `use_flags` (`True`), `verify_prep` (`True`), `leakage_strategy` (`"auto"` \| `"heralded"` \| `"none"`), `dd_sequence` (`"none"` \| `"cpmg"` \| `"xy4"`), `extra_memory_rounds` (`0`); with doping: `measurement_basis`, `max_doped_gates` (`8`), `max_gamma`, `pec_samples` (`256`), `exact_max_terms` (`243`) | Quantinuum targets only; requires `7*k + 2` physical qubits with flags (`2L` H1, `7L` H2, `13L` Helios). No dynamic mid-circuit resets/conditionals. Standalone mode requires strictly Clifford circuits; logical doping requires complete Cliffordization within `max_doped_gates`/`max_gamma`. `decode_steane_counts()` invokes your live SageMaker Real-Time endpoint. |
+
+**Compatibility Rules:**
+* Always invoke QEC/verification through `client.compile_with_verification(...)` (or `compile_and_run(...)` / `compile_batch(...)`) with `routing_pass="single"` or `"double"`—do not pass legacy `routing_pass` values (`"spacetime_qec"`, `"doped_clifford"`, `"doped_clifford_spacetime"`).
+* Do not combine Rosetta's server-side verification/QEC flags with `fire_opal_mode` or other downstream runtime error suppressors; use Core Precompiler outputs (`client.compile(...)`) for those handoffs.
 
 ### 4. Q-CTRL Fire Opal & Downstream Error Suppression / Mitigation
 
@@ -673,7 +703,7 @@ Evaluated in isolated subprocesses under matched-fidelity bounds ($\Delta_{\text
 
 *‡Helios Parallel Gate Zones: On Helios's 4 parallel 2Q gate zones, Rosetta's logarithmic-depth GHZ schedule saturates all 4 zones to reach the exact 26-cycle physical lower bound vs. 97 serial cycles for Qiskit L3 and PyTKET Std ($3.7\times$ physical 2Q cycle reduction).*
 
-### IBM Verification & Clifford Doping Benchmarks *(Annual & Enterprise Licenses)*
+### IBM Verification & Clifford Doping Benchmarks *(Annual & Enterprise Licenses Only)*
 
 | Validation Suite | Target & Workload | Observed Metric | Verification / Audit Notes |
 | :--- | :--- | :--- | :--- |
@@ -688,7 +718,7 @@ Evaluated in isolated subprocesses under matched-fidelity bounds ($\Delta_{\text
 | **Utility-Scale (100Q)** | Nighthawk r2 (100Q, `k=4` + inflight) | `752.3 ms` total (`326.8 MB` peak RAM) | Reproducible SHA-256 `12415b724c` |
 | **Utility-Scale (500Q)** | Nighthawk r3 (500Q, `k=4` + inflight) | `919.3 ms` total (`349.1 MB` peak RAM) | Reproducible SHA-256 `b131093905` |
 
-### Quantinuum QCCD Error Detection, Iceberg QED & Idle-Data DD Benchmarks *(Enterprise License)*
+### Quantinuum QCCD Error Detection, Iceberg QED & Idle-Data DD Benchmarks *(Annual & Enterprise Licenses Only)*
 
 | Validation Suite | Target & Workload | Observed Metric | Verification / Audit Notes |
 | :--- | :--- | :--- | :--- |
@@ -703,7 +733,7 @@ Evaluated in isolated subprocesses under matched-fidelity bounds ($\Delta_{\text
 | **Utility-Scale Helios (`94L → 98P`)** | Helios 94Q 1D TFIM `d=3` (Iceberg `[[96, 94, 2]]`) | `1,148.7 ms` total (`293.5 MB` peak RAM) | `854` ZZPhase · SHA-256 `9c6b99c0b2` |
 | **Utility-Scale Helios (94Q Hybrid)** | Helios 94Q 1D TFIM `d=3` (Heralded Leakage + CPMG DD) | `710.3 ms` total (`290.6 MB` peak RAM) | `279` ZZPhase · SHA-256 `34612fba49` |
 
-### Quantinuum Distance-3 `[[7, 1, 3]]` Steane QEC & Logical Clifford Doping Benchmarks *(Enterprise License)*
+### Quantinuum Distance-3 `[[7, 1, 3]]` Steane QEC & Logical Clifford Doping Benchmarks *(Enterprise License Only)*
 
 | Validation Suite | Target & Workload | Observed Metric | Verification / Audit Notes |
 | :--- | :--- | :--- | :--- |
