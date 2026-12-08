@@ -9,7 +9,7 @@ Operating strictly at the **precompilation and circuit-preparation layer**, Rose
 * **IBM Verification & Mitigation *(Annual & Enterprise Licenses)*:** Server-side **Spacetime Verification & Spectator Telemetry** and **Clifford Doping** inside your private SageMaker container.
 * **Quantinuum QED & Distance-3 Fault-Tolerant QEC *(Enterprise License)*:** Server-side **QCCD Leakage Detection/Heralding, All-to-All Stabilizer Checks, `[[k+2, k, 2]]` Iceberg QED, Idle-Data Dynamical Decoupling (DD)**, and **`[[7, 1, 3]]` Steane Distance-3 Compiler, Offline Flag-Aware Decoder & Logical Clifford Doping Bridge**.
 
-Complements downstream runtime error suppression (such as **Q-CTRL Fire Opal**) and real-time hardware QEC decoders.
+Complements downstream runtime error suppression and mitigation stacks—including **Q-CTRL Fire Opal** *(built-in SDK handoff)*, **IBM Qiskit Runtime** (DD, Pauli twirling, TREX, ZNE, PEA), **Qedma QESEM**, **Algorithmiq TEM**, **Quantum Elements Orbit**, **Mitiq**, **Quantinuum Qermit**, and **Keysight True-Q**—as well as real-time hardware QEC decoders.
 
 > **Executive Benchmark Dossier:** Download the full technical evaluation summary (IBM Nighthawk r2/r3, IBM Heavy-Hex, Quantinuum H2, and Helios) at [https://rsp-quantum.com/benchmarks](https://rsp-quantum.com/benchmarks).
 
@@ -107,26 +107,32 @@ True distance-3 ($d_{\text{eff}} = 3$) fault-tolerant compilation and server-sid
 
 ### Python Client SDK Installation (Multi-Platform Lazy Imports)
 
-`rsp_client.py` uses lazy imports so you only install the quantum SDK for your target platform:
+`rsp_client.py` uses lazy imports so you only install the quantum SDK for your target platform. Install directly from GitHub (`v1.0.0`):
 
 ```bash
 # Base SageMaker client only (boto3 + numpy; dict/sparse payloads)
-pip install rsp-quantum
+pip install -U "rsp-quantum @ git+[https://github.com/RSP-Quantum/RSP-Client-PIP.git@v1.0.0](https://github.com/RSP-Quantum/RSP-Client-PIP.git@v1.0.0)"
 
 # IBM Heavy-Hex & IBM Nighthawk clients (Qiskit only — no PyTKET required)
-pip install "rsp-quantum[ibm]"
+pip install -U "rsp-quantum[ibm] @ git+[https://github.com/RSP-Quantum/RSP-Client-PIP.git@v1.0.0](https://github.com/RSP-Quantum/RSP-Client-PIP.git@v1.0.0)"
 
 # Quantinuum H1 / H2 / Helios clients (PyTKET only — no Qiskit required)
-pip install "rsp-quantum[quantinuum]"
+pip install -U "rsp-quantum[quantinuum] @ git+[https://github.com/RSP-Quantum/RSP-Client-PIP.git@v1.0.0](https://github.com/RSP-Quantum/RSP-Client-PIP.git@v1.0.0)"
 
 # Cross-platform clients (Qiskit + PyTKET + pytket-qiskit bridge + HTTP)
-pip install "rsp-quantum[all]"
+pip install -U "rsp-quantum[all] @ git+[https://github.com/RSP-Quantum/RSP-Client-PIP.git@v1.0.0](https://github.com/RSP-Quantum/RSP-Client-PIP.git@v1.0.0)"
 
 # Optional hardware & HTTP extras
-pip install "rsp-quantum[braket-ibm]"
-pip install "rsp-quantum[braket-quantinuum]"
-pip install "rsp-quantum[fireopal]"
-pip install "rsp-quantum[http]"
+pip install -U "rsp-quantum[braket-ibm] @ git+[https://github.com/RSP-Quantum/RSP-Client-PIP.git@v1.0.0](https://github.com/RSP-Quantum/RSP-Client-PIP.git@v1.0.0)"
+pip install -U "rsp-quantum[braket-quantinuum] @ git+[https://github.com/RSP-Quantum/RSP-Client-PIP.git@v1.0.0](https://github.com/RSP-Quantum/RSP-Client-PIP.git@v1.0.0)"
+pip install -U "rsp-quantum[fireopal] @ git+[https://github.com/RSP-Quantum/RSP-Client-PIP.git@v1.0.0](https://github.com/RSP-Quantum/RSP-Client-PIP.git@v1.0.0)"
+pip install -U "rsp-quantum[http] @ git+[https://github.com/RSP-Quantum/RSP-Client-PIP.git@v1.0.0](https://github.com/RSP-Quantum/RSP-Client-PIP.git@v1.0.0)"
+```
+
+Verify the installation:
+
+```bash
+python -c "from rsp_client import RSPClient; print(RSPClient)"
 ```
 
 ### Cloud Notebook Environments (Amazon SageMaker Studio / Amazon Braket / JupyterLab)
@@ -139,10 +145,12 @@ Rosetta Precompiler runs 100% inside your AWS account with zero external network
    * `sagemaker:InvokeEndpoint` (Real-Time endpoints, standard and streaming)
    * `sagemaker:CreateTransformJob` & `sagemaker:DescribeTransformJob` (Batch Transform)
    * `s3:PutObject` & `s3:GetObject` on your input/output bucket (Batch Transform)
-3. Install the client SDK extra matching your hardware inside a notebook cell:
+3. Install the client SDK extra matching your hardware inside a notebook cell and verify the import:
    ```python
-   %pip install -q "rsp-quantum[ibm]"        # or "rsp-quantum[quantinuum]" / "rsp-quantum[all]"
+   !pip install -U "rsp-quantum[ibm] @ git+[https://github.com/RSP-Quantum/RSP-Client-PIP.git@v1.0.0](https://github.com/RSP-Quantum/RSP-Client-PIP.git@v1.0.0)"
+   !python -c "from rsp_client import RSPClient; print(RSPClient)"
    ```
+   *(Swap `[ibm]` for `[quantinuum]`, `[all]`, or `[fireopal]` as needed.)*
 4. Set your endpoint environment variable once per session:
    ```python
    import os
@@ -152,10 +160,15 @@ Rosetta Precompiler runs 100% inside your AWS account with zero external network
 #### 2. Amazon Braket Managed Notebooks
 1. Select the `conda_braket` kernel.
 2. Attach `sagemaker:InvokeEndpoint` (and Batch Transform permissions if using `compile_batch()`) to your Braket notebook execution role.
-3. Install with the matching Braket extra (`%pip install -q "rsp-quantum[braket-ibm]"` or `"rsp-quantum[braket-quantinuum]"`) to compile on SageMaker and dispatch directly to Braket QPUs via `client.submit_to_hardware(..., braket_device_arn=...)`.
+3. Install with the matching Braket extra (`rsp-quantum[braket-ibm]` or `rsp-quantum[braket-quantinuum]`):
+   ```python
+   !pip install -U "rsp-quantum[braket-ibm] @ git+[https://github.com/RSP-Quantum/RSP-Client-PIP.git@v1.0.0](https://github.com/RSP-Quantum/RSP-Client-PIP.git@v1.0.0)"
+   !python -c "from rsp_client import RSPClient; print(RSPClient)"
+   ```
+   Then compile on SageMaker and dispatch directly to Braket QPUs via `client.submit_to_hardware(..., braket_device_arn=...)`.
 
 #### 3. External Notebooks (Local Jupyter / Google Colab)
-Configure AWS credentials (`aws configure` or `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`) matching the region of your SageMaker endpoint (e.g., `us-west-1`), then pass `aws_profile="..."` or `region_name="us-west-1"` to `RSPClient(...)`.
+Configure AWS credentials (`aws configure` or `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`) matching the region of your SageMaker endpoint (e.g., `us-west-1`), install via the `!pip install -U ...` cell above, then pass `aws_profile="..."` or `region_name="us-west-1"` to `RSPClient(...)`.
 
 ---
 
@@ -163,7 +176,7 @@ Configure AWS credentials (`aws configure` or `AWS_ACCESS_KEY_ID`, `AWS_SECRET_A
 
 ### 1. IBM Nighthawk r2 / r3 (`ibm_nighthawk_r2`, `ibm_nighthawk_r3`) & Heavy-Hex
 
-*Requires `pip install "rsp-quantum[ibm]"`.*
+*Requires `pip install -U "rsp-quantum[ibm] @ git+https://github.com/RSP-Quantum/RSP-Client-PIP.git@v1.0.0"`.*
 
 ```python
 from qiskit import QuantumCircuit
@@ -194,7 +207,7 @@ print(client.get_metrics(result))
 
 ### 2. Quantinuum H1 / H2 (`quantinuum_h2`) & Helios (`quantinuum_helios`)
 
-*Requires `pip install "rsp-quantum[quantinuum]"` (no Qiskit needed). To pass a Qiskit `QuantumCircuit` directly to a Quantinuum target, install `rsp-quantum[all]`.*
+*Requires `pip install -U "rsp-quantum[quantinuum] @ git+https://github.com/RSP-Quantum/RSP-Client-PIP.git@v1.0.0"` (no Qiskit needed). To pass a Qiskit `QuantumCircuit` directly to a Quantinuum target, install the `[all]` extra.*
 
 ```python
 from pytket.circuit import Circuit
@@ -320,9 +333,9 @@ steane_doped = client.compile_with_verification(
 # expval = client.recombine_qpd_expectation(kernel_expvals, steane_doped)
 ```
 
-### 4. Q-CTRL Fire Opal Integration
+### 4. Q-CTRL Fire Opal & Downstream Error Suppression / Mitigation
 
-*Requires `pip install "rsp-quantum[fireopal]"`.*
+*For Q-CTRL Fire Opal, requires `pip install -U "rsp-quantum[fireopal] @ git+https://github.com/RSP-Quantum/RSP-Client-PIP.git@v1.0.0"`.*
 
 When `fire_opal_mode` is set in `client.compile_and_run()`, `rsp_client` automatically prepares routing-ready, pre-optimized circuits and configures execution sizing for Q-CTRL Fire Opal:
 
@@ -357,6 +370,110 @@ out = client.compile_and_run(
 ```
 
 *(You can also export any compiled result directly to OpenQASM 2.0 via `client.to_qasm2(result)`.)*
+
+#### Other Downstream Error Suppression & Mitigation Frameworks (Drop-In Compatible)
+
+Because `client.deserialize_result(result)` returns native **Qiskit `QuantumCircuit`** (IBM) or **PyTKET `Circuit`** (Quantinuum) objects and `client.to_qasm2(result)` exports standard **OpenQASM 2.0**, Rosetta Core Precompiler outputs (`client.compile(...)`) plug directly into downstream mitigation and suppression tools without modifying your compilation pipeline:
+
+* **IBM Qiskit Runtime (`SamplerV2` / `EstimatorV2`):** Enable native dynamical decoupling, Pauli twirling, TREX, ZNE, or PEA directly on the ISA circuits returned by `deserialize_result()` (or via `submit_to_hardware(..., sampler=sampler)`).
+* **Qiskit Functions Ecosystem:** Pass deserialized Qiskit circuits directly into **Qedma QESEM**, **Algorithmiq TEM**, or **Quantum Elements Orbit**.
+* **Open-Source & Cross-Platform Toolkits:** Feed deserialized Qiskit/PyTKET circuits or `client.to_qasm2(result)` directly into **Mitiq** (ZNE, PEC, CDR, DDD), **Quantinuum Qermit** (PyTKET `MitRes`/`MitEx` SPAM & ZNE pipelines), or **Keysight True-Q** (randomized compiling).
+
+*(When using downstream runtime suppression, compile with `client.compile(..., routing_pass="single")` rather than Rosetta's server-side verification/QEC passes so ancillary syndrome/spectator registers do not conflict with downstream noise tailoring.)*
+
+#### Example A: IBM Qiskit Runtime (Dynamical Decoupling, Twirling & ZNE)
+
+```python
+from qiskit.quantum_info import SparsePauliOp
+from qiskit_ibm_runtime import QiskitRuntimeService, SamplerV2, EstimatorV2
+
+service = QiskitRuntimeService()
+backend = service.backend("ibm_nighthawk_r2")
+
+# 1. Precompile with Rosetta Core Precompiler
+result = client.compile(
+    target=qc,
+    target_hardware="ibm_nighthawk_r2",
+    routing_pass="single",
+    epsilon=0.0,
+    backend=backend,
+)
+
+# Option 1: SamplerV2 with Dynamical Decoupling + Pauli Twirling via submit_to_hardware()
+sampler = SamplerV2(mode=backend)
+sampler.options.dynamical_decoupling.enable = True
+sampler.options.dynamical_decoupling.sequence_type = "XY4"
+sampler.options.twirling.enable_gates = True
+sampler.options.twirling.enable_measure = True
+# Note: On Nighthawk circuits with fractional rzz gates, also set:
+# sampler.options.twirling.group = "local_pauli"
+
+sub = client.submit_to_hardware(result, backend=backend, sampler=sampler, shots=4096)
+counts = sub["job"].result()[0].join_data().get_counts()
+
+# Option 2: EstimatorV2 with Resilience Level 2 (TREX + ZNE + Pauli Twirling)
+compiled_qc = client.deserialize_result(result)
+isa_obs = SparsePauliOp("Z" * qc.num_qubits).apply_layout(compiled_qc.layout)
+
+estimator = EstimatorV2(mode=backend)
+estimator.options.resilience_level = 2
+estimator.options.dynamical_decoupling.enable = True
+
+job = estimator.run([(compiled_qc, isa_obs)])
+expval = float(job.result()[0].data.evs)
+```
+
+#### Example B: Mitiq (Zero-Noise Extrapolation on IBM or Quantinuum Circuits)
+
+```python
+from mitiq import zne
+
+result = client.compile(
+    target=qc,
+    target_hardware="ibm_nighthawk_r2",
+    routing_pass="single",
+    epsilon=0.0,
+    backend=backend,
+)
+compiled_qc = client.deserialize_result(result)
+
+def execute(folded_qc):
+    # Submit folded_qc with optimization_level=0 so downstream folding is preserved
+    qc_meas = folded_qc.copy()
+    qc_meas.measure_all()
+    counts = sampler.run([qc_meas], shots=4096).result()[0].join_data().get_counts()
+    total = sum(counts.values())
+    return sum((1 if b.count("1") % 2 == 0 else -1) * c for b, c in counts.items()) / total
+
+mitigated_expval = zne.execute_with_zne(
+    compiled_qc,
+    execute,
+    scale_noise=zne.scaling.fold_gates_at_random,
+    factory=zne.inference.LinearFactory(scale_factors=[1.0, 1.5, 2.0]),
+)
+```
+
+#### Example C: Quantinuum Qermit (SPAM Mitigation on Native PyTKET Circuits)
+
+```python
+from qermit import CircuitShots
+from qermit.spam import gen_UnCorrelated_SPAM_MitRes
+
+result = client.compile(
+    target=tk_circ,
+    target_hardware="quantinuum_helios",
+    epsilon=0.0,
+)
+compiled_tk = client.deserialize_result(result)
+compiled_tk.measure_all()
+
+spam_mitres = gen_UnCorrelated_SPAM_MitRes(
+    backend=quantinuum_backend,
+    calibration_shots=1000,
+)
+mitigated_results = spam_mitres.run([CircuitShots(Circuit=compiled_tk, Shots=4096)])
+mitigated_counts = mitigated_results[0].get_counts()
+```
 
 ### 5. Long-Running Compiles (Streaming & Batch Transform)
 
@@ -433,7 +550,7 @@ run = client.compile_and_run(
 ```
 
 ### Option 2: Hosted Daily Calibration JSON Feed URL
-*Requires `pip install "rsp-quantum[http]"`.* Point `RSPClient` at an internal or S3-presigned JSON feed keyed by `target_hardware`. If the feed is temporarily unreachable, the SDK falls back gracefully to its local cache or built-in defaults:
+*Requires `pip install -U "rsp-quantum[http] @ git+https://github.com/RSP-Quantum/RSP-Client-PIP.git@v1.0.0"`.* Point `RSPClient` at an internal or S3-presigned JSON feed keyed by `target_hardware`. If the feed is temporarily unreachable, the SDK falls back gracefully to its local cache or built-in defaults:
 
 ```python
 client = RSPClient(
